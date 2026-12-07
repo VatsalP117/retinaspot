@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://retinaspot.dev/schemas/prediction.schema.json",
+  "title": "RetinaSpot Model Prediction Record",
+  "description": "Single model inference record stored in results/<model-id>/predictions.jsonl.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sample_id",
+    "model_id",
+    "prompt_version",
+    "predicted_norm",
+    "raw_output",
+    "latency_ms",
+    "input_tokens",
+    "output_tokens",
+    "estimated_cost_usd",
+    "peak_ram_mb",
+    "parse_status",
+    "timestamp"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string",
+      "pattern": "^rs-v[0-9]+-[0-9]{4,}$"
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "predicted_norm": {
+      "oneOf": [
+        {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number" },
+            { "type": "number" }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        { "type": "null" }
+      ],
+      "description": "Parsed normalized [x_norm, y_norm] point; null if parsing failed, refused, or timed out."
+    },
+    "raw_output": {
+      "type": "string",
+      "description": "Unmodified raw text/JSON response from the model for auditability and zero-cost re-parsing."
+    },
+    "latency_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "End-to-end wall-clock latency in milliseconds."
+    },
+    "preprocess_ms": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Optional image/prompt preprocessing time in ms (primarily for local MLX runs)."
+    },
+    "inference_ms": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Optional pure model inference time in ms (primarily for local MLX runs)."
+    },
+    "input_tokens": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "output_tokens": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "estimated_cost_usd": {
+      "type": ["number", "null"],
+      "minimum": 0
+    },
+    "peak_ram_mb": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Peak resident memory in MB for local Apple Silicon runs; null for cloud APIs."
+    },
+    "parse_status": {
+      "type": "string",
+      "enum": ["ok", "out_of_bounds", "parse_error", "refused", "timeout"]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

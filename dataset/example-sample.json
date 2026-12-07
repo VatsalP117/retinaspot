@@ -1,0 +1,32 @@
+{
+  "id": "rs-v1-0001",
+  "split": "dev",
+  "source": "native-macos",
+  "app_family": "native-appkit",
+  "app_name": "System Settings",
+  "theme": "dark",
+  "image_path": "images/rs-v1-0001.png",
+  "image_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "screen": {
+    "logical_w": 1470,
+    "logical_h": 956,
+    "physical_w": 2940,
+    "physical_h": 1912,
+    "scale_factor": 2.0
+  },
+  "instruction": "Turn off the 'Allow Handoff' toggle",
+  "target": {
+    "role": "AXCheckBox",
+    "label": "Allow Handoff",
+    "bbox_logical": [982, 412, 1020, 434],
+    "bbox_physical": [1964, 824, 2040, 868],
+    "bbox_norm": [0.668027, 0.430962, 0.693878, 0.453975],
+    "area_pt2": 836
+  },
+  "tags": ["native-appkit", "dark-low-contrast", "relative-spatial"],
+  "metadata": {
+    "window_count": 2,
+    "fixture_seed": null,
+    "captured_at": "2026-12-08T00:00:00Z"
+  }
+}

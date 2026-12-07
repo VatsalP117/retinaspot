@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://retinaspot.dev/schemas/atlas-bundle.schema.json",
+  "title": "RetinaSpot Atlas Data Bundle",
+  "description": "Compiled static JSON contract emitted by `retinaspot build-atlas-data` and consumed by the static Atlas web app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dataset_version",
+    "generated_at",
+    "models",
+    "samples",
+    "predictions_by_sample"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "dataset_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "models": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/model_summary" }
+    },
+    "samples": {
+      "type": "array",
+      "items": { "$ref": "schema.json" }
+    },
+    "predictions_by_sample": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/$defs/scored_prediction" }
+      }
+    }
+  },
+  "$defs": {
+    "slice_metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "hit_box_pct",
+        "hit_tol_4pt_pct",
+        "hit_tol_8pt_pct",
+        "median_miss_edge_pt",
+        "p90_miss_edge_pt",
+        "median_miss_center_pt",
+        "median_miss_diag_pct",
+        "mean_dx_pt",
+        "mean_dy_pt",
+        "parse_failure_pct"
+      ],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "hit_box_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "hit_tol_4pt_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "hit_tol_8pt_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "median_miss_edge_pt": { "type": ["number", "null"], "minimum": 0 },
+        "p90_miss_edge_pt": { "type": ["number", "null"], "minimum": 0 },
+        "median_miss_center_pt": { "type": ["number", "null"], "minimum": 0 },
+        "median_miss_diag_pct": { "type": ["number", "null"], "minimum": 0 },
+        "mean_dx_pt": { "type": ["number", "null"] },
+        "mean_dy_pt": { "type": ["number", "null"] },
+        "parse_failure_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "drift_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "col", "count", "mean_dx_pt", "mean_dy_pt"],
+      "properties": {
+        "row": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "col": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "count": { "type": "integer", "minimum": 0 },
+        "mean_dx_pt": { "type": ["number", "null"] },
+        "mean_dy_pt": { "type": ["number", "null"] }
+      }
+    },
+    "model_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_id",
+        "display_name",
+        "provider",
+        "local_private",
+        "color",
+        "latency_p50_ms",
+        "latency_p95_ms",
+        "latency_mean_ms",
+        "cost_per_1k_clicks_usd",
+        "peak_ram_mb",
+        "overall",
+        "slices",
+        "drift_grid_3x3"
+      ],
+      "properties": {
+        "model_id": { "type": "string", "minLength": 1 },
+        "display_name": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "minLength": 1 },
+        "local_private": { "type": "boolean" },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "latency_p50_ms": { "type": "number", "minimum": 0 },
+        "latency_p95_ms": { "type": "number", "minimum": 0 },
+        "latency_mean_ms": { "type": "number", "minimum": 0 },
+        "cost_per_1k_clicks_usd": { "type": ["number", "null"], "minimum": 0 },
+        "peak_ram_mb": { "type": ["number", "null"], "minimum": 0 },
+        "overall": { "$ref": "#/$defs/slice_metrics" },
+        "slices": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/slice_metrics" }
+        },
+        "drift_grid_3x3": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/drift_cell" },
+          "minItems": 9,
+          "maxItems": 9
+        }
+      }
+    },
+    "scored_prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "predicted_norm",
+        "hit_box",
+        "hit_tol_4pt",
+        "hit_tol_8pt",
+        "miss_edge_pt",
+        "miss_center_pt",
+        "miss_diag_pct",
+        "dx_pt",
+        "dy_pt",
+        "latency_ms",
+        "parse_status",
+        "raw_output"
+      ],
+      "properties": {
+        "predicted_norm": {
+          "oneOf": [
+            {
+              "type": "array",
+              "prefixItems": [{ "type": "number" }, { "type": "number" }],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            { "type": "null" }
+          ]
+        },
+        "hit_box": { "type": "boolean" },
+        "hit_tol_4pt": { "type": "boolean" },
+        "hit_tol_8pt": { "type": "boolean" },
+        "miss_edge_pt": { "type": ["number", "null"], "minimum": 0 },
+        "miss_center_pt": { "type": ["number", "null"], "minimum": 0 },
+        "miss_diag_pct": { "type": ["number", "null"], "minimum": 0 },
+        "dx_pt": { "type": ["number", "null"] },
+        "dy_pt": { "type": ["number", "null"] },
+        "latency_ms": { "type": "number", "minimum": 0 },
+        "parse_status": {
+          "type": "string",
+          "enum": ["ok", "out_of_bounds", "parse_error", "refused", "timeout"]
+        },
+        "raw_output": { "type": "string" }
+      }
+    }
+  }
+}

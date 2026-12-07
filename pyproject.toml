@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retinaspot"
+version = "0.1.0"
+description = "Open, reproducible macOS Retina GUI Grounding Benchmark & Failure-Mode Atlas."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "jsonschema>=4.23",
+  "pillow>=10.0",
+]
+cloud = [
+  "anthropic>=0.40",
+  "google-genai>=1.0",
+  "openai>=1.50",
+]
+mlx = [
+  "mlx-vlm>=0.1",
+  "psutil>=6.0",
+]
+
+[project.scripts]
+retinaspot = "eval.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["eval*", "harvester*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://retinaspot.dev/schemas/sample.schema.json",
+  "title": "RetinaSpot Sample Record",
+  "description": "Canonical ground-truth sample record for the RetinaSpot macOS Retina GUI Grounding Benchmark.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "split",
+    "source",
+    "app_family",
+    "app_name",
+    "theme",
+    "image_path",
+    "image_sha256",
+    "screen",
+    "instruction",
+    "target",
+    "tags",
+    "metadata"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^rs-v[0-9]+-[0-9]{4,}$",
+      "description": "Stable unique task identifier (e.g. rs-v1-0042)."
+    },
+    "split": {
+      "type": "string",
+      "enum": ["v1-eval", "dev", "train-disjoint"],
+      "description": "Dataset split. v1-eval is permanently frozen upon release and must never be trained on."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["native-macos", "playwright-fixture"],
+      "description": "Origin pipeline that captured the screenshot and ground-truth hitbox."
+    },
+    "app_family": {
+      "type": "string",
+      "enum": ["native-appkit", "electron-web"],
+      "description": "UI framework family."
+    },
+    "app_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable app or fixture name (e.g. System Settings, Dense Spreadsheet)."
+    },
+    "theme": {
+      "type": "string",
+      "enum": ["dark", "light"],
+      "description": "Active appearance theme during capture."
+    },
+    "image_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Path to screenshot relative to the dataset version directory (e.g. images/rs-v1-0042.png)."
+    },
+    "image_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Lowercase hex SHA-256 digest of the raw screenshot file for cache keying and integrity."
+    },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "logical_w",
+        "logical_h",
+        "physical_w",
+        "physical_h",
+        "scale_factor"
+      ],
+      "properties": {
+        "logical_w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Screen width in macOS logical points."
+        },
+        "logical_h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Screen height in macOS logical points."
+        },
+        "physical_w": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Screenshot backing width in physical pixels (logical_w * scale_factor)."
+        },
+        "physical_h": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Screenshot backing height in physical pixels (logical_h * scale_factor)."
+        },
+        "scale_factor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "HiDPI backing scale factor (e.g. 2.0 on Retina displays, 1.0 on standard displays)."
+        },
+        "origin_x": {
+          "type": "number",
+          "default": 0,
+          "description": "Optional display logical X origin offset for multi-monitor setups."
+        },
+        "origin_y": {
+          "type": "number",
+          "default": 0,
+          "description": "Optional display logical Y origin offset for multi-monitor setups."
+        }
+      }
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Natural-language grounding prompt telling the model which UI target to click."
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "label",
+        "bbox_logical",
+        "bbox_physical",
+        "bbox_norm",
+        "area_pt2"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accessibility or DOM role (e.g. AXCheckBox, AXButton, button, checkbox)."
+        },
+        "label": {
+          "type": ["string", "null"],
+          "description": "Accessible title/label if present; null or empty for icon-only controls."
+        },
+        "bbox_logical": {
+          "$ref": "#/$defs/bbox_unbounded",
+          "description": "[x1, y1, x2, y2] in macOS logical points (top-left origin)."
+        },
+        "bbox_physical": {
+          "$ref": "#/$defs/bbox_unbounded",
+          "description": "[x1, y1, x2, y2] in physical image pixels (logical * scale_factor)."
+        },
+        "bbox_norm": {
+          "$ref": "#/$defs/bbox_normalized",
+          "description": "[x1, y1, x2, y2] normalized floats in [0.0, 1.0]."
+        },
+        "area_pt2": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Target hit area in square logical points: (x2 - x1) * (y2 - y1)."
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "icon-only",
+          "micro-target",
+          "dense-grid",
+          "relative-spatial",
+          "overlapping-modal",
+          "dark-low-contrast",
+          "native-appkit",
+          "electron-web",
+          "multi-window"
+        ]
+      },
+      "description": "Machine-verified difficulty and environment taxonomy tags."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_count", "fixture_seed", "captured_at"],
+      "properties": {
+        "window_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of visible windows on screen."
+        },
+        "fixture_seed": {
+          "type": ["integer", "string", "null"],
+          "description": "Deterministic seed for Playwright fixtures; null for native macOS captures."
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC ISO-8601 capture timestamp."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "bbox_unbounded": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0 },
+        { "type": "number", "minimum": 0 },
+        { "type": "number", "minimum": 0 },
+        { "type": "number", "minimum": 0 }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "bbox_normalized": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    }
+  }
+}
