@@ -1,0 +1,36 @@
+# OS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Web / Playwright
+node_modules/
+.next/
+out/
+playwright-report/
+test-results/
+
+# Swift
+.build/
+.swiftpm/
+
+# Eval caches & scratch captures (never commit raw API responses or unverified captures)
+eval/cache/
+harvester/raw_captures/
+*.log
