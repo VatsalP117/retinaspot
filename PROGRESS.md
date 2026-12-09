@@ -34,6 +34,22 @@ Any session (local or cloud) should read this file first, then SPEC.md, AGENTS.m
 * **Cloud (Linux) is fine for:** eval code, metrics, caching, CLI, cloud adapters, atlas, and writing/iterating fixture code.
 * **Must be done on the user's Mac (M4 Air, 2× Retina + 1080p external):** Swift harvester (AXUIElement, ScreenCaptureKit), MLX local models, and **rendering the final frozen v1 fixture images** (Linux Chromium font rendering differs from macOS; dev renders on Linux are OK but not for the frozen split).
 
+* **Scenes 2–6** (`0b33a06`, `1c8c950`, `fixtures/scenes/`), all inside the macOS shell, all registered in `scenes/index.ts`:
+  * `editor` (Inkwell): 22pt tool rail, doc tabs with 12pt close ×, faint per-layer eye/lock icons, align grid, X/Y/W/H, optional color-picker popover.
+  * `chat` (Relay): channels with unread badges / mute bells, DMs with presence dots, reactions, reply counts, hover action bar on one message, composer micro-buttons, optional thread pane.
+  * `form` (Formwell): stepper, selects, radios, plan cards, segmented control, date field, checkboxes, toggles; seeded cookie banner / toast / open date picker / blocking modal (backdrop → everything underneath rejected by the hit-test).
+  * `admin` (Roster): distractor layout: identical Edit/Remove per table row, identical toggles under sections, identical Configure buttons in a card grid; phrasing by label, ordinal or neighbor.
+  * `kanban` (Tracklet): per-column +/… buttons, faint priority icons, assignee avatars, optional context menu and inactive background window.
+  * `src/kit.ts` shared helpers (names, window layout, control CSS); `stratifiedSample` round-robins over hint groups per render.
+  * 10 seeds × 6 scenes × 2 themes → 1,440 dev samples: relative-spatial 586, icon-only 618, micro-target 538, dense-grid 298, overlapping-modal 180, multi-window 144, dark-low-contrast 109.
+* **Eval pipeline** (`a7c7fd0`, `eval/`):
+  * `prompt.py` `rs-prompt-v1`; `parse.py` per-adapter native format (`norm`, `norm1000`, `pixels` of the sent image) + JSON / `x=,y=` / `<point>` / `(x, y)`; far-out-of-range → `parse_error` (format mismatch), slightly outside → `out_of_bounds`.
+  * `adapters/base.py` contract (`PredictRequest` → `AdapterResult` with raw output + telemetry + `sent_image_size`); registry in `adapters/__init__.py`. Mocks: `mock:oracle` (100% sanity), `mock:jitter` (paid $0.0021/call, σ=7pt, 0–1000, ~5% prose/refusal), `mock:retina-bug` (logical pts emitted as 2× pixels → drift grows from origin).
+  * `cache.py` raw results keyed by `(model_id, prompt_version, sample_id, image_sha256)`; parsing always re-runs on cached raw output.
+  * `runner.py`: cache-first; checks adapter's worst-case cost before every live call; paid adapters refuse to run without `--max-usd`; `--max-usd` caps *live spend of this run* (cached results are free). Writes `results/<slug>/predictions.jsonl` + `run.json`.
+  * `metrics.py` + `retinaspot score` (writes `summary.json`, prints slice deltas); `atlas.py` + `retinaspot build-atlas-data` (WebP images, bundle validated against `atlas-bundle.schema.json`).
+  * Schema: optional `prediction.sent_image_size`.
+
 ## Quick commands
 ```bash
 uv sync --extra dev && uv run pytest && uv run ruff check .
@@ -41,15 +57,23 @@ cd fixtures && npm ci && npm run typecheck && npm test
 npx tsx capture.ts --scene spreadsheet --seed 1..6 --theme both --out out   # in fixtures/
 uv run retinaspot package-fixtures && uv run retinaspot validate build/dataset-dev/samples.jsonl
 uv run retinaspot overlay build/dataset-dev/samples.jsonl
+# eval -> score -> atlas on dev data (mock models, $0)
+uv run retinaspot eval --model mock:oracle --samples build/dataset-dev/samples.jsonl --out build/results --cache-dir build/cache
+uv run retinaspot eval --model mock:jitter --max-usd 5 --samples build/dataset-dev/samples.jsonl --out build/results --cache-dir build/cache
+uv run retinaspot score --predictions build/results/mock_jitter/predictions.jsonl --samples build/dataset-dev/samples.jsonl
+uv run retinaspot build-atlas-data --results build/results --samples build/dataset-dev/samples.jsonl --out build/atlas-data --dataset-version dev
 ```
 
 ## Open notes / known gaps
-* `dark-low-contrast` is rare in the spreadsheet scene (dark palette is fairly high-contrast); later scenes should include deliberately subtle dark icons/borders.
-* `micro-target` mostly comes from chevrons and traffic lights; toolbar buttons are 26×24pt (just above the 24×24 threshold). Icon toolbar scene should go to 16–22pt controls.
+* `dark-low-contrast` is now ~8% of samples (faint layer icons, muted rows, priority glyphs, inactive windows).
+* Scenes deliberately let content run off the window edge (last kanban column, spreadsheet columns); the clip check rejects those targets.
+* `build-atlas-data` WebP export takes ~40 s for 120 full-res screenshots.
 * Instruction uniqueness is enforced on strings only; scene authors still own semantic unambiguity (e.g. no two elements that both match "sort descending" without qualifying where).
 * Light/dark twins of a seed share targets — decide at M2 freeze whether v1-eval keeps both or one theme per seed.
 * `captured_at` defaults to now; pass `--captured-at` for fully reproducible manifests.
 
 ## Next steps
-- [ ] Remaining scenes: icon toolbar, chat workspace, multi-step form, modals/overlaps, distractor layouts.
-- [ ] Mock adapter + `retinaspot eval/score/build-atlas-data` end to end with caching keyed by `(model_id, prompt_version, sample_id, image_sha256)`.
+- [ ] Cloud adapters (Claude, Gemini, GPT): need API keys in the environment; each must declare its coord format, provider downscale (`sent_image_size`), pricing for `estimate_max_cost_usd`, and map refusals/timeouts to `status_override`.
+- [ ] On the Mac: MLX adapter (Qwen2.5-VL / UI-TARS, peak RAM via psutil), local smoke test of eval → score → atlas, Swift harvester (AXUIElement + ScreenCaptureKit) + Python quality gate for native captures.
+- [ ] `atlas/` static app (M4) consuming `bundle.json`; mock bundle can be generated today from dev data.
+- [ ] M2 curation: decide twins policy, pick seed ranges for `v1-eval` vs `train-disjoint`, render frozen images on the Mac, checksum manifest.
