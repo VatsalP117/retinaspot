@@ -45,9 +45,13 @@ def load_json_schema(name: str = "schema.json") -> dict[str, Any]:
         return json.load(fh)
 
 
-def _check_bbox4(val: Any, name: str, errors: list[str]) -> tuple[float, float, float, float] | None:
-    if not isinstance(val, list) or len(val) != 4 or not all(
-        isinstance(v, (int, float)) and not isinstance(v, bool) for v in val
+def _check_bbox4(
+    val: Any, name: str, errors: list[str]
+) -> tuple[float, float, float, float] | None:
+    if (
+        not isinstance(val, list)
+        or len(val) != 4
+        or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in val)
     ):
         errors.append(f"{name} must be a 4-number array [x1, y1, x2, y2]")
         return None
@@ -103,7 +107,9 @@ def validate_sample_record(record: dict[str, Any]) -> list[str]:
     if not isinstance(record["image_path"], str) or not record["image_path"].strip():
         errors.append("image_path must be a non-empty string")
     if not isinstance(record["image_sha256"], str) or not SHA256_RE.match(record["image_sha256"]):
-        errors.append(f"image_sha256 must be 64 lowercase hex chars, got {record['image_sha256']!r}")
+        errors.append(
+            f"image_sha256 must be 64 lowercase hex chars, got {record['image_sha256']!r}"
+        )
     if not isinstance(record["instruction"], str) or not record["instruction"].strip():
         errors.append("instruction must be a non-empty string")
 
@@ -134,11 +140,22 @@ def validate_sample_record(record: dict[str, Any]) -> list[str]:
             if b_norm is not None and any(v < 0.0 or v > 1.0 for v in b_norm):
                 errors.append(f"target.bbox_norm values must lie in [0, 1], got {b_norm}")
 
-            if screen is not None and b_log is not None and b_phys is not None and b_norm is not None:
+            if (
+                screen is not None
+                and b_log is not None
+                and b_phys is not None
+                and b_norm is not None
+            ):
                 # 1. Logical box must fit inside screen logical bounds
-                if b_log[0] < 0 or b_log[1] < 0 or b_log[2] > screen.logical_w or b_log[3] > screen.logical_h:
+                if (
+                    b_log[0] < 0
+                    or b_log[1] < 0
+                    or b_log[2] > screen.logical_w
+                    or b_log[3] > screen.logical_h
+                ):
                     errors.append(
-                        f"target.bbox_logical {b_log} exceeds screen ({screen.logical_w}x{screen.logical_h})"
+                        f"target.bbox_logical {b_log} exceeds screen "
+                        f"({screen.logical_w}x{screen.logical_h})"
                     )
                 # 2. Physical box must match logical * scale_factor (within 1.5px rounding)
                 for idx, (lv, pv) in enumerate(zip(b_log, b_phys, strict=True)):

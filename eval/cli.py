@@ -56,7 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_val = sub.add_parser("validate", help="Validate sample JSON/JSONL against schema & Retina math")
+    p_val = sub.add_parser(
+        "validate", help="Validate sample JSON/JSONL against schema & Retina math"
+    )
     p_val.add_argument("path", type=Path, help="Path to sample JSON or JSONL file")
 
     args = parser.parse_args(argv)
