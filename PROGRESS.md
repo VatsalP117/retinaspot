@@ -49,6 +49,14 @@ Any session (local or cloud) should read this file first, then SPEC.md, AGENTS.m
   * `runner.py`: cache-first; checks adapter's worst-case cost before every live call; paid adapters refuse to run without `--max-usd`; `--max-usd` caps *live spend of this run* (cached results are free). Writes `results/<slug>/predictions.jsonl` + `run.json`.
   * `metrics.py` + `retinaspot score` (writes `summary.json`, prints slice deltas); `atlas.py` + `retinaspot build-atlas-data` (WebP images, bundle validated against `atlas-bundle.schema.json`).
   * Schema: optional `prediction.sent_image_size`.
+  * More mocks: `mock:precise` (paid $0.012/click, σ=2.5pt, ~4.5 s, aims at a neighbor 25% of the time on relative-spatial) and `mock:menubar-offset` (local, 0–1000, every click ~37pt too high → uniform upward drift). `build-atlas-data` assigns the 8 categorical palette slots in fixed order (9th+ model → grey; fold into "Other" before that happens).
+* **Atlas static app** (`atlas/`, M4 first pass): Vite + React 19 + strict TS + Tailwind 4, hash routing, `base: "./"` so `dist/` deploys anywhere; reads `data/bundle.json` (copy `build-atlas-data` output to `atlas/public/data/`, gitignored).
+  * **Crosshair** (`#/explore`): search, quick filters (all missed / local beat cloud / near-miss < 15pt / Retina edge drift), tag chips, `?missedBy=<model>` and `?tag=`; canvas viewer with wheel/pinch zoom, drag pan, double-click fit, `z` zoom-to-target, `j/k` next/prev; crosshairs with leader lines to the GT box (white over black halo); hover card (miss, latency, raw output); 4× no-smoothing loupe; per-model toggles.
+  * **Slices** (`#/leaderboard`): stat tiles, slice chips with counts, sortable table, Δ vs overall (▲▼ + sign, never colour alone).
+  * **Frontier** (`#/frontier`): Hit@Box vs p50 latency (log), mark area ∝ $/1k, circle = local / diamond = cloud, direct labels with de-overlap, dashed Pareto step line, hover card, click → that model's misses, table view (default on phones); 3×3 drift vector small multiples (own scale by default, shared-scale toggle).
+  * **Arena** (`#/arena?seed=N`): 10 seeded tasks in 30 s, timing from image load, 600 ms hit/miss feedback, results vs every model on the same tasks, canvas share card PNG + challenge link.
+  * Model identity = palette colour + shape (`ModelKey`); light theme uses each slot's light step (`src/lib/colors.ts`).
+  * Checks: `npm run typecheck`, `npm test` (vitest: filters, arena scoring), `npm run build`, `npm run smoke` (Playwright over `dist/`: every view × desktop 1440×900 / mobile 390×844 × dark / light, plays the arena, fails on console errors, failed requests or horizontal overflow; screenshots in `atlas/smoke-out/`, gitignored).
 
 ## Quick commands
 ```bash
@@ -61,7 +69,8 @@ uv run retinaspot overlay build/dataset-dev/samples.jsonl
 uv run retinaspot eval --model mock:oracle --samples build/dataset-dev/samples.jsonl --out build/results --cache-dir build/cache
 uv run retinaspot eval --model mock:jitter --max-usd 5 --samples build/dataset-dev/samples.jsonl --out build/results --cache-dir build/cache
 uv run retinaspot score --predictions build/results/mock_jitter/predictions.jsonl --samples build/dataset-dev/samples.jsonl
-uv run retinaspot build-atlas-data --results build/results --samples build/dataset-dev/samples.jsonl --out build/atlas-data --dataset-version dev
+uv run retinaspot build-atlas-data --results build/results --samples build/dataset-dev/samples.jsonl --out atlas/public/data --dataset-version dev
+cd atlas && npm ci && npm run typecheck && npm test && npm run build && npm run smoke   # npm run dev for local browsing
 ```
 
 ## Open notes / known gaps
@@ -75,5 +84,6 @@ uv run retinaspot build-atlas-data --results build/results --samples build/datas
 ## Next steps
 - [ ] Cloud adapters (Claude, Gemini, GPT): need API keys in the environment; each must declare its coord format, provider downscale (`sent_image_size`), pricing for `estimate_max_cost_usd`, and map refusals/timeouts to `status_override`.
 - [ ] On the Mac: MLX adapter (Qwen2.5-VL / UI-TARS, peak RAM via psutil), local smoke test of eval → score → atlas, Swift harvester (AXUIElement + ScreenCaptureKit) + Python quality gate for native captures.
-- [ ] `atlas/` static app (M4) consuming `bundle.json`; mock bundle can be generated today from dev data.
+- [x] `atlas/` static app first pass (all four views) on the mock bundle.
+- [ ] Atlas follow-ups: bundle is ~1.3 MB JSON + WebP for 576 samples; split per-sample predictions into lazy chunks before v1 scale. Add a "copy permalink" for the selected task (`?id=`) and an OG image. Arena on phones is hard for micro targets (by design, but consider pinch-zoom).
 - [ ] M2 curation: decide twins policy, pick seed ranges for `v1-eval` vs `train-disjoint`, render frozen images on the Mac, checksum manifest.
