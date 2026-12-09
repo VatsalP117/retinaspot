@@ -57,6 +57,29 @@ export function assertUnambiguous(targets: TargetSpec[]): void {
   }
 }
 
+/**
+ * Round-robin over groups (here: scene hint combination) so rare categories such as
+ * overlapping-modal are not drowned out by the many plain targets in a pool.
+ */
+export function stratifiedSample<T>(rng: Rng, items: T[], key: (t: T) => string, k: number): T[] {
+  const groups = new Map<string, T[]>();
+  for (const it of items) {
+    const g = key(it);
+    groups.set(g, [...(groups.get(g) ?? []), it]);
+  }
+  const queues = rng
+    .shuffle([...groups.keys()].sort())
+    .map((g) => rng.shuffle(groups.get(g)!));
+  const out: T[] = [];
+  while (out.length < k && queues.some((q) => q.length > 0)) {
+    for (const q of queues) {
+      const next = q.shift();
+      if (next !== undefined && out.length < k) out.push(next);
+    }
+  }
+  return out;
+}
+
 function pngSize(buf: Buffer): { w: number; h: number } {
   if (buf.readUInt32BE(12) !== 0x49484452) throw new Error("Not a PNG (missing IHDR)");
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
@@ -106,7 +129,12 @@ export async function captureOne(browser: Browser, opts: CaptureOptions): Promis
     const rejected = results.filter((r) => !r.ok);
 
     // Sample per seed (not per theme) so light/dark twins share targets.
-    const chosen = new Rng(opts.seed).fork("sample").sample(verified, opts.perScene);
+    const chosen = stratifiedSample(
+      new Rng(opts.seed).fork("sample"),
+      verified,
+      (r) => byId.get(r.id)!.hints.join("+"),
+      opts.perScene,
+    );
     const targets = chosen
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((r) => {

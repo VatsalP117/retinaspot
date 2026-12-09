@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { chromium, type Browser } from "playwright";
-import { assertUnambiguous, captureOne, parseSeeds } from "../capture.ts";
+import { assertUnambiguous, captureOne, parseSeeds, stratifiedSample } from "../capture.ts";
 import { SCENES } from "../scenes/index.ts";
 import { Rng } from "../src/rng.ts";
 import { SCREEN, type Theme } from "../src/types.ts";
@@ -32,6 +32,17 @@ describe("parseSeeds", () => {
     assert.deepEqual(parseSeeds("1..3,9"), [1, 2, 3, 9]);
     assert.throws(() => parseSeeds("3..1"));
     assert.throws(() => parseSeeds("x"));
+  });
+});
+
+describe("stratifiedSample", () => {
+  it("covers every group before repeating one, deterministically", () => {
+    const items = [...Array(20).fill("a"), "b", "c"].map((g, i) => ({ g, i }));
+    const pick = (seed: number) => stratifiedSample(new Rng(seed), items, (x) => x.g, 4);
+    const got = pick(3);
+    assert.deepEqual(new Set(got.map((x) => x.g)), new Set(["a", "b", "c"]));
+    assert.deepEqual(got, pick(3));
+    assert.equal(stratifiedSample(new Rng(1), items, (x) => x.g, 99).length, items.length);
   });
 });
 
@@ -88,6 +99,17 @@ describe("capture (Chromium)", () => {
         const [x1, y1, x2, y2] = t.bbox_logical;
         assert.ok(x1 >= 0 && y1 >= 0 && x2 <= SCREEN.w && y2 <= SCREEN.h && x2 > x1 && y2 > y1, t.target_id);
       }
+    });
+  }
+
+  for (const name of Object.keys(SCENES)) {
+    it(`${name}: renders deterministically with verified targets`, async () => {
+      const o = (d: string) => ({ ...opts(2, 2, mkdtempSync(join(out, `${name}-${d}`))), scene: name });
+      const a = JSON.parse(readFileSync(await captureOne(browser, o("a")), "utf8"));
+      const b = JSON.parse(readFileSync(await captureOne(browser, o("b")), "utf8"));
+      assert.equal(a.image_sha256, b.image_sha256);
+      assert.ok(a.stats.verified >= 20, `${name}: only ${a.stats.verified} verified targets`);
+      assert.equal(a.targets.length, 12);
     });
   }
 
