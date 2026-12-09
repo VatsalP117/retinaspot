@@ -1,4 +1,4 @@
-"""Placeholder CLI entrypoint for `retinaspot` (expanded in M3)."""
+"""`retinaspot` command-line interface."""
 
 from __future__ import annotations
 
@@ -49,6 +49,33 @@ def cmd_validate(path: Path) -> int:
     return 0
 
 
+def cmd_package_fixtures(args: argparse.Namespace) -> int:
+    from harvester.python.packager import PackagingError, package_fixture_renders
+
+    try:
+        result = package_fixture_renders(
+            args.input,
+            args.out,
+            split=args.split,
+            version=args.version,
+            start_index=args.start_index,
+        )
+    except PackagingError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result.summary, indent=2))
+    print(f"[OK] Wrote {len(result.records)} sample(s) to {args.out / 'samples.jsonl'}")
+    return 0
+
+
+def cmd_overlay(args: argparse.Namespace) -> int:
+    from harvester.python.overlay import render_overlays
+
+    written = render_overlays(args.samples, args.out, limit=args.limit)
+    print(f"[OK] Wrote {len(written)} overlay image(s) to {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="retinaspot",
@@ -61,9 +88,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_val.add_argument("path", type=Path, help="Path to sample JSON or JSONL file")
 
+    p_pkg = sub.add_parser(
+        "package-fixtures", help="Turn fixture render manifests into schema-valid samples"
+    )
+    p_pkg.add_argument("--in", dest="input", type=Path, default=Path("fixtures/out"))
+    p_pkg.add_argument("--out", type=Path, default=Path("build/dataset-dev"))
+    p_pkg.add_argument("--split", choices=["dev", "v1-eval", "train-disjoint"], default="dev")
+    p_pkg.add_argument("--version", type=int, default=1)
+    p_pkg.add_argument("--start-index", type=int, default=1)
+
+    p_ov = sub.add_parser("overlay", help="Draw ground-truth boxes onto screenshots for QA")
+    p_ov.add_argument("samples", type=Path, help="samples.jsonl (images resolved relative to it)")
+    p_ov.add_argument("--out", type=Path, default=Path("build/overlays"))
+    p_ov.add_argument("--limit", type=int, default=None, help="Max number of images")
+
     args = parser.parse_args(argv)
     if args.command == "validate":
         return cmd_validate(args.path)
+    if args.command == "package-fixtures":
+        return cmd_package_fixtures(args)
+    if args.command == "overlay":
+        return cmd_overlay(args)
     return 1
 
 

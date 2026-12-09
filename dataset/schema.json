@@ -191,6 +191,16 @@
           "type": "string",
           "format": "date-time",
           "description": "UTC ISO-8601 capture timestamp."
+        },
+        "scene": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional fixture scene name (e.g. spreadsheet) or native capture session name."
+        },
+        "target_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional stable reference to the source element (fixture data-rs-target id or AX path)."
         }
       }
     }
