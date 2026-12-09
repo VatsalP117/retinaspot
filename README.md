@@ -6,8 +6,16 @@
 - Learning & engineering notes: [notes/00-big-picture.md](notes/00-big-picture.md) | [notes/glossary.md](notes/glossary.md)
 - Data contracts: [dataset/schema.json](dataset/schema.json) | [dataset/prediction.schema.json](dataset/prediction.schema.json) | [dataset/atlas-bundle.schema.json](dataset/atlas-bundle.schema.json)
 
-## Quick Check (M0)
+## Quick Check
 
 ```bash
 uv sync --extra dev && uv run pytest && uv run ruff check .
+```
+
+Fixtures (Node 22 + Playwright):
+
+```bash
+cd fixtures && npm ci && npm test
+npx tsx capture.ts --scene spreadsheet --seed 1..6 --theme both --out out
+cd .. && uv run retinaspot package-fixtures && uv run retinaspot overlay build/dataset-dev/samples.jsonl
 ```
