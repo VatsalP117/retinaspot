@@ -220,6 +220,46 @@ def test_retina_bug_mock_halves_coordinates(dataset: Path, tmp_path: Path):
         assert x1 / 2 <= p["predicted_norm"][0] <= x2 / 2
 
 
+def _run_mock(model: str, dataset: Path, out: Path, max_usd: float | None = None):
+    samples = load_samples(dataset)
+    run_eval(
+        get_adapter(model),
+        samples,
+        dataset_dir=dataset.parent,
+        out_dir=out,
+        cache=None,
+        max_usd=max_usd,
+    )
+    preds = [json.loads(x) for x in (out / "predictions.jsonl").read_text().splitlines()]
+    return [score_prediction(s, p) for s, p in zip(samples, preds, strict=True)]
+
+
+def test_menubar_offset_mock_shifts_clicks_up_by_menu_bar(dataset: Path, tmp_path: Path):
+    scored = _run_mock("mock:menubar-offset", dataset, tmp_path / "r")
+    samples = load_samples(dataset)
+    # Targets inside the menu bar get clamped to y=0, so check those below it only.
+    below = [
+        sc
+        for s, sc in zip(samples, scored, strict=True)
+        if (s["target"]["bbox_logical"][1] + s["target"]["bbox_logical"][3]) / 2 > 60
+    ]
+    assert below
+    # A uniform ~-37pt vertical shift (σ=5 noise, norm1000 rounding): the drift-map signature.
+    assert all(-55 < s["dy_pt"] < -20 for s in below)
+    assert all(s["dy_pt"] < 0 for s in scored)
+    assert all(abs(s["dx_pt"]) < 20 for s in scored)
+
+
+def test_precise_mock_is_paid_and_mostly_hits(dataset: Path, tmp_path: Path):
+    adapter = get_adapter("mock:precise")
+    assert adapter.paid and not adapter.local_private
+    with pytest.raises(BudgetError):
+        _run_mock("mock:precise", dataset, tmp_path / "no-cap")
+    scored = _run_mock("mock:precise", dataset, tmp_path / "r", max_usd=1.0)
+    assert all(s["parse_status"] == "ok" for s in scored)
+    assert all((s["miss_center_pt"] or 0) < 80 for s in scored)
+
+
 def test_cli_eval_score_atlas(dataset: Path, tmp_path: Path):
     res, cache = tmp_path / "results", tmp_path / "cache"
     for model in ("mock:oracle", "mock:retina-bug"):

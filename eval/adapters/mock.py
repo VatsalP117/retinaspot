@@ -27,9 +27,11 @@ class _MockBase(Adapter):
 
     def __init__(self) -> None:
         self._targets: dict[str, dict[str, Any]] = {}
+        self._tags: dict[str, list[str]] = {}
 
     def bind_dataset(self, samples: list[dict[str, Any]]) -> None:
         self._targets = {s["id"]: s["target"] for s in samples}
+        self._tags = {s["id"]: s["tags"] for s in samples}
 
     def _center_pt(self, req: PredictRequest) -> tuple[float, float]:
         x1, y1, x2, y2 = self._targets[req.sample_id]["bbox_logical"]
@@ -120,4 +122,63 @@ class RetinaBugAdapter(_MockBase):
             preprocess_ms=round(pre, 1),
             inference_ms=round(inf, 1),
             peak_ram_mb=round(1380 + math.sin(len(req.sample_id)) * 20, 1),
+        )
+
+
+class PreciseAdapter(_MockBase):
+    """Accurate but slow and expensive "frontier" profile: σ = 2.5pt, ~4.5 s, $0.012/click."""
+
+    model_id = "mock:precise"
+    display_name = "Mock Precise (frontier-like)"
+    provider = "mock-cloud"
+    local_private = False
+    coord_format = "norm"
+    paid = True
+    COST = 0.012
+
+    def estimate_max_cost_usd(self, req: PredictRequest) -> float:
+        return self.COST
+
+    def predict(self, req: PredictRequest) -> AdapterResult:
+        r = _rng(self.model_id, req.sample_id)
+        s = req.screen
+        x1, y1, x2, y2 = self._box_pt(req)
+        cx, cy = self._center_pt(req)
+        # Relative-spatial instructions are harder: aim at a neighbor 25% of the time.
+        if "relative-spatial" in self._tags.get(req.sample_id, ()) and r.random() < 0.25:
+            cx += r.choice([-1, 1]) * max(28.0, (x2 - x1) * 1.2)
+        px, py = cx + r.gauss(0, 2.5), cy + r.gauss(0, 2.5)
+        raw = json.dumps({"x": round(px / s.logical_w, 5), "y": round(py / s.logical_h, 5)})
+        return AdapterResult(
+            raw,
+            latency_ms=round(3200 + r.lognormvariate(7.0, 0.35), 1),
+            sent_image_size=(s.physical_w, s.physical_h),
+            input_tokens=4100,
+            output_tokens=18,
+            estimated_cost_usd=self.COST,
+        )
+
+
+class MenuBarOffsetAdapter(_MockBase):
+    """Small local model that grounds relative to the window content area, ignoring the
+    37pt menu bar: every click lands ~37pt too high, plus σ = 5pt noise."""
+
+    model_id = "mock:menubar-offset"
+    display_name = "Mock Menu-Bar Offset (local-like)"
+    coord_format = "norm1000"
+
+    def predict(self, req: PredictRequest) -> AdapterResult:
+        r = _rng(self.model_id, req.sample_id)
+        s = req.screen
+        cx, cy = self._center_pt(req)
+        px, py = cx + r.gauss(0, 5), max(0.0, cy - 37 + r.gauss(0, 5))
+        raw = f"({round(px / s.logical_w * 1000)}, {round(py / s.logical_h * 1000)})"
+        pre, inf = 25 + r.random() * 8, 95 + abs(r.gauss(0, 18))
+        return AdapterResult(
+            raw,
+            latency_ms=round(pre + inf, 1),
+            sent_image_size=(s.physical_w, s.physical_h),
+            preprocess_ms=round(pre, 1),
+            inference_ms=round(inf, 1),
+            peak_ram_mb=round(2650 + (len(req.sample_id) % 7) * 11, 1),
         )

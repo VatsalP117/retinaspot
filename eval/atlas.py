@@ -17,15 +17,18 @@ from eval.metrics import align, model_summary
 from eval.runner import load_samples
 
 ATLAS_SCHEMA_VERSION = "1.0.0"
+# Categorical slots (dataviz reference palette, dark-mode steps; the Atlas is dark by
+# default and maps each to its light-mode step). Assigned in fixed order, never cycled:
+# the Atlas folds models past slot 8 into "Other".
 MODEL_COLORS = [
-    "#ff2d55",
-    "#00c7be",
-    "#ff9f0a",
-    "#5e5ce6",
-    "#34c759",
-    "#ff37ff",
-    "#0a84ff",
-    "#ffd60a",
+    "#338ced",
+    "#e76624",
+    "#00a888",
+    "#d28e05",
+    "#e24d8b",
+    "#0aac23",
+    "#9887ef",
+    "#eb6263",
 ]
 
 
@@ -60,7 +63,10 @@ def build_atlas_data(
         if not s_aligned:
             continue
         summary, scored = model_summary(
-            meta, s_aligned, p_aligned, color=MODEL_COLORS[i % len(MODEL_COLORS)]
+            meta,
+            s_aligned,
+            p_aligned,
+            color=MODEL_COLORS[i] if i < len(MODEL_COLORS) else "#8a8a8a",
         )
         models.append(summary)
         for s, sc in zip(s_aligned, scored, strict=True):

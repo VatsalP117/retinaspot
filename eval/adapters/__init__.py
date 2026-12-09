@@ -5,12 +5,20 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from eval.adapters.base import Adapter, AdapterResult, PredictRequest
-from eval.adapters.mock import JitterAdapter, OracleAdapter, RetinaBugAdapter
+from eval.adapters.mock import (
+    JitterAdapter,
+    MenuBarOffsetAdapter,
+    OracleAdapter,
+    PreciseAdapter,
+    RetinaBugAdapter,
+)
 
 _REGISTRY: dict[str, Callable[[], Adapter]] = {
     OracleAdapter.model_id: OracleAdapter,
     JitterAdapter.model_id: JitterAdapter,
     RetinaBugAdapter.model_id: RetinaBugAdapter,
+    PreciseAdapter.model_id: PreciseAdapter,
+    MenuBarOffsetAdapter.model_id: MenuBarOffsetAdapter,
 }
 
 
