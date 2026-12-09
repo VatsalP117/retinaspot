@@ -87,6 +87,16 @@
       "type": "string",
       "enum": ["ok", "out_of_bounds", "parse_error", "refused", "timeout"]
     },
+    "sent_image_size": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 1 },
+        { "type": "integer", "minimum": 1 }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Optional [width, height] in pixels of the image the model actually saw, after any provider-mandated downscale."
+    },
     "timestamp": {
       "type": "string",
       "format": "date-time"
