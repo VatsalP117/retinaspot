@@ -8,7 +8,7 @@ You are the primary systems, data-pipeline, and evaluation engineer on **RetinaS
 2. **`fixtures/`** — Deterministic Playwright/Chromium local desktop & SaaS scenes rendered at `deviceScaleFactor: 2` (dense spreadsheet, icon-heavy toolbar, chat workspace, multi-step form, modals, distractor layouts) with exact DOM hitbox & occlusion verification.
 3. **`eval/`** — Reproducible Python CLI (`retinaspot eval`, `retinaspot score`, `retinaspot build-atlas-data`), pluggable Cloud + Apple Silicon MLX adapters, disk response caching, `--max-usd` cost guardrails, and spatial forensics metrics (Hit@Box, edge/center miss distance, 3×3 screen drift vectors, latency p50/p95, cost/1k clicks, peak local RAM).
 
-*(Antigravity primarily handles `atlas/` interactive UI & visual QA, communicating via `dataset/schema.json` and the compiled JSON bundle from `retinaspot build-atlas-data`. Coordinate before changing shared schemas.)*
+*(Update 2026-12-10: Antigravity is not working on this repo. Claude also owns `atlas/` and `dataset/schema.json`. See [PROGRESS.md](PROGRESS.md) for current state, decisions, and next steps; read it first and update it before ending a session.)*
 
 ## Critical Technical Invariants
 * **HiDPI / Retina Math:** macOS `AXFrame` and `CGWindowBounds` use **logical points**; `ScreenCaptureKit` PNGs use **physical pixels** (`logical * scale_factor`). Always test on both `scale_factor = 2.0` (built-in M4 Retina) and `1.0` (external monitor) and write unit tests covering coordinate transforms and edge clamping.
