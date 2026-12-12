@@ -9,5 +9,5 @@
 ## Quick Check (M0)
 
 ```bash
-uv sync --extra dev && uv run pytest
+uv sync --extra dev && uv run pytest && uv run ruff check .
 ```

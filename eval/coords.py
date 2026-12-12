@@ -39,9 +39,10 @@ class ScreenMeta:
         expected_phys_w = self.logical_w * self.scale_factor
         expected_phys_h = self.logical_h * self.scale_factor
         # Allow <= 2px rounding tolerance for fractional HiDPI scaled modes on macOS.
-        if abs(self.physical_w - expected_phys_w) > 2.0 or abs(
-            self.physical_h - expected_phys_h
-        ) > 2.0:
+        if (
+            abs(self.physical_w - expected_phys_w) > 2.0
+            or abs(self.physical_h - expected_phys_h) > 2.0
+        ):
             raise ValueError(
                 f"Screen physical dimensions ({self.physical_w}x{self.physical_h}) "
                 f"do not match logical ({self.logical_w}x{self.logical_h}) * "
@@ -156,7 +157,9 @@ def physical_to_logical(bbox_physical: BBox, screen: ScreenMeta) -> BBox:
     return tuple(round(float(v) / s, 2) for v in bbox_physical)  # type: ignore[return-value]
 
 
-def norm_point_to_logical(point_norm: tuple[float, float], screen: ScreenMeta) -> tuple[float, float]:
+def norm_point_to_logical(
+    point_norm: tuple[float, float], screen: ScreenMeta
+) -> tuple[float, float]:
     """Convert a normalized [0, 1] point to logical macOS points."""
     return (point_norm[0] * screen.logical_w, point_norm[1] * screen.logical_h)
 
