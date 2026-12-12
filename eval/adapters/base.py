@@ -45,6 +45,11 @@ class AdapterTimeout(Exception):
     """Raised when a model call exceeded its time limit (recorded, never cached)."""
 
 
+class AdapterError(Exception):
+    """A provider error that should stop the run (bad credentials, invalid request,
+    retries exhausted). Answers already received stay in the cache."""
+
+
 class Adapter(Protocol):
     model_id: str
     coord_space: CoordSpace

@@ -114,6 +114,7 @@ def _print_summary(model_id: str, summary: dict) -> None:
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
+    from eval.adapters.base import AdapterError
     from eval.cache import DEFAULT_CACHE_DIR, ResponseCache
     from eval.io import read_jsonl, safe_name, write_json
     from eval.metrics import summarize
@@ -121,6 +122,9 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from eval.runner import BudgetError, run_eval
 
     samples_path = _samples_path(args)
+    if not samples_path.is_file():
+        print(f"Error: no samples at {samples_path} (run package-fixtures first)", file=sys.stderr)
+        return 2
     samples = read_jsonl(samples_path)
     info = get_model(args.model)
     adapter = info.factory({s["id"]: s for s in samples})
@@ -139,6 +143,13 @@ def cmd_eval(args: argparse.Namespace) -> int:
     except BudgetError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
+    except AdapterError as exc:
+        print(
+            f"Error: {exc}\nRun stopped; answers received so far are cached and will be "
+            "reused for free on the next run.",
+            file=sys.stderr,
+        )
+        return 4
     print(
         f"[OK] {res.n_predictions} predictions ({res.n_cached} cached, {res.n_live} live, "
         f"${res.spent_usd:.4f} spent) -> {res.predictions_path}"

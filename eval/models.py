@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from eval.adapters.base import Adapter
+from eval.adapters.claude import ClaudeAdapter
 from eval.adapters.mock import MockAdapter
 
 Samples = dict[str, dict[str, Any]]
@@ -28,6 +29,22 @@ def _mock(model_id: str, **kw: Any) -> Callable[[Samples], Adapter]:
 
     return make
 
+
+def _claude(
+    model_id: str, api_model: str, usd_in: float, usd_out: float
+) -> Callable[[Samples], Adapter]:
+    def make(_samples: Samples) -> Adapter:
+        return ClaudeAdapter(model_id, api_model, usd_in, usd_out)
+
+    return make
+
+
+# Anthropic list prices per million tokens (input, output), checked 2026-12-12.
+CLAUDE_MODELS = [
+    ("claude-opus-5-5", "Claude Opus 5.5", 4.00, 20.00, "#d97757"),
+    ("claude-sonnet-5-5", "Claude Sonnet 5.5", 2.00, 10.00, "#c2a35a"),
+    ("claude-haiku-5-5", "Claude Haiku 5.5", 0.10, 0.50, "#8f6bd1"),
+]
 
 REGISTRY: dict[str, ModelInfo] = {
     m.model_id: m
@@ -57,6 +74,17 @@ REGISTRY: dict[str, ModelInfo] = {
             "#bf5af2",
             _mock("mock:messy", coord_space="auto", peak_ram_mb=5200.0),
         ),
+        *[
+            ModelInfo(
+                f"anthropic:{api}",
+                name,
+                "anthropic",
+                False,
+                color,
+                _claude(f"anthropic:{api}", api, pin, pout),
+            )  # fmt: skip
+            for api, name, pin, pout, color in CLAUDE_MODELS
+        ],
     ]
 }
 

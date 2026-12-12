@@ -7,7 +7,8 @@ in their own documented native format. The parser accepts, in order:
   3. tagged points: <point>x y</point>, <|box_start|>(x,y)<|box_end|>
   4. a bracketed or parenthesised pair, or 4-number box (its centre is used)
 Numbers are then mapped to [0, 1] using the adapter's declared coordinate space:
-  "norm" (0..1), "norm1000" (0..1000), "pixels" (of the image the model saw), or "auto".
+  "norm" (0..1), "norm1000" (0..1000), "pixels" (of the image the model saw),
+  "norm_or_pixels" (fractions if both <= 1, else pixels), or "auto".
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-CoordSpace = Literal["norm", "norm1000", "pixels", "auto"]
+CoordSpace = Literal["norm", "norm1000", "pixels", "norm_or_pixels", "auto"]
 ParseStatus = Literal["ok", "out_of_bounds", "parse_error", "refused"]
 
 _NUM = r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?"
@@ -89,6 +90,8 @@ def to_norm(
         x, y = (nums[0] + nums[2]) / 2, (nums[1] + nums[3]) / 2
     else:
         x, y = nums[0], nums[1]
+    if space == "norm_or_pixels":
+        space = "norm" if max(abs(x), abs(y)) <= 1.0 else "pixels"
     if space == "auto":
         if max(abs(x), abs(y)) <= 1.0:
             space = "norm"

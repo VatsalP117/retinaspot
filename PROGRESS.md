@@ -16,6 +16,7 @@ Any session (local or cloud) should read this file first, then SPEC.md, AGENTS.m
   * Renders verified byte-identical across reruns on the same machine.
 * **Packaging** (`harvester/python/`): `tagger.py` (measured tags), `seeds.py` (split seed firewall: v1-eval 1-9999, dev 10000-99999, train-disjoint >= 1,000,000), `package_fixtures.py` (`retinaspot package-fixtures`), `overlay.py` (`retinaspot overlay`, debug boxes at physical scale).
 * **Eval pipeline** (`eval/`): `prompt.py` (`rs-prompt-v1`), `parse.py` (JSON / click() / `<point>` / pairs / boxes; norm, norm1000, pixels, auto), `cache.py`, `runner.py` (`--max-usd` checked before every live call; paid adapters refuse to run uncapped; timeouts not cached), `metrics.py`, `atlas.py`, mock models `mock:oracle|jitter|retina-bug|messy`. CLI: `retinaspot eval / score / build-atlas-data`.
+* **Claude adapter** (`eval/adapters/claude.py`, `images.py`): `anthropic:claude-opus-5-5|sonnet-5-5|haiku-5-5`. Resizes locally to Claude's high-res tier (2940x1912 -> 2380x1548, 4760 visual tokens) and sets `oversized_image: error` so the API never rescales; parses both fractions and Claude-native pixels (`norm_or_pixels`); `stop_reason: refusal` -> `refused` (no server-side fallbacks, so every answer is attributable); cost from `usage`; `max_cost_usd` = image tokens + prompt + `max_tokens` worst case. SDK errors stop the run (exit 4) with finished answers cached. Tested offline with a fake client. `api.anthropic.com` is reachable from cloud sessions (verified with a dummy key -> 401); a live run only needs `ANTHROPIC_API_KEY`.
 * Schema changes: optional `sent_image_w/h` on predictions; atlas bundle `$ref` fixed to `sample.schema.json`.
 * Smoke run (Linux, dev seeds 10001-10010, both themes): 1172 samples on 120 screens, all 8 taxonomy tags covered; full `eval -> score -> build-atlas-data` with all mocks works; second eval run is 100% cache hits.
 
@@ -48,7 +49,9 @@ uv run retinaspot build-atlas-data --split dev --results results --out atlas/pub
 - [x] Python packager + debug overlay script.
 - [x] Remaining scenes (editor, chat, form/modals, distractors, dashboard).
 - [x] Mock adapter + `eval/score/build-atlas-data` end to end with caching.
-- [ ] Cloud adapters (Anthropic, Google, OpenAI) with provider-mandated downscale, token/cost accounting, retries/timeouts; tested offline with recorded HTTP fixtures. Live runs need API keys + network allowlist.
+- [x] Claude cloud adapter (offline-tested; live run needs a key).
+- [ ] Google + OpenAI adapters (their API hosts are not in the cloud allowlist; docs for current image limits/coord formats must be checked first).
+- [ ] Open question for v2: Claude is documented to be weaker with normalized coordinates than with pixels; v1 keeps the neutral fraction prompt (decision 3) but the parser accepts pixels.
 - [ ] MLX adapter (needs the Mac): mlx-vlm Qwen2.5-VL 3B/7B 4-bit, UI-TARS 7B 4-bit, peak RAM via psutil.
 - [ ] Swift harvester (needs the Mac): AX tree walk + CGWindowList z-order + ScreenCaptureKit, `AXUIElementCopyElementAtPosition` centre check, emits the same capture JSON as fixtures so `package-fixtures`-style packaging is reused.
 - [ ] Render frozen v1-eval fixture images on macOS; v1 manifest with checksums; curated instruction review.

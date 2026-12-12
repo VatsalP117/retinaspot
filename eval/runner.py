@@ -76,6 +76,9 @@ def prediction_record(
         "parse_status": parsed.status,
         "timestamp": called_at,
     }
+    if resp.extra.get("stop_reason") == "refusal":  # provider-level refusal, whatever the text
+        rec["predicted_norm"] = None
+        rec["parse_status"] = "refused"
     if resp.sent_image_w and resp.sent_image_h:
         rec["sent_image_w"] = resp.sent_image_w
         rec["sent_image_h"] = resp.sent_image_h

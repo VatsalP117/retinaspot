@@ -66,3 +66,11 @@ def test_prompt_is_neutral_and_versioned() -> None:
     p = build_prompt("  Click Save  ")
     assert "Task: Click Save\n" in p and '{"x": <x>, "y": <y>}' in p
     assert PROMPT_VERSION == "rs-prompt-v1"
+
+
+def test_norm_or_pixels_space() -> None:
+    from eval.parse import parse_point
+
+    sent = (2380, 1548)
+    assert parse_point('{"x": 0.25, "y": 0.5}', "norm_or_pixels", *sent).point_norm == (0.25, 0.5)
+    assert parse_point("(1190, 387)", "norm_or_pixels", *sent).point_norm == (0.5, 0.25)
