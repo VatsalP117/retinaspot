@@ -1,4 +1,4 @@
-"""Placeholder CLI entrypoint for `retinaspot` (expanded in M3)."""
+"""`retinaspot` command-line entrypoint."""
 
 from __future__ import annotations
 
@@ -49,6 +49,33 @@ def cmd_validate(path: Path) -> int:
     return 0
 
 
+def cmd_package_fixtures(args: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from harvester.python.package_fixtures import package
+
+    captured_at = args.captured_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    res = package(
+        args.captures,
+        args.out,
+        split=args.split,
+        id_prefix=args.id_prefix,
+        start_id=args.start_id,
+        captured_at=captured_at,
+    )
+    print(
+        f"[OK] {res.n_samples} samples on {res.n_images} images -> {res.samples_path} "
+        f"({res.n_rejected_upstream} targets rejected by capture hit-tests)"
+    )
+    return 0
+
+
+def cmd_overlay(args: argparse.Namespace) -> int:
+    from harvester.python.overlay import main as overlay_main
+
+    return overlay_main([str(args.path), *(["--out", str(args.out)] if args.out else [])])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="retinaspot",
@@ -61,9 +88,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_val.add_argument("path", type=Path, help="Path to sample JSON or JSONL file")
 
+    p_pkg = sub.add_parser(
+        "package-fixtures", help="Turn fixture captures (scene.json) into sample records"
+    )
+    p_pkg.add_argument("captures", type=Path, help="Directory containing fixture renders")
+    p_pkg.add_argument("--out", type=Path, required=True, help="Output dataset directory")
+    p_pkg.add_argument("--split", required=True, choices=["v1-eval", "dev", "train-disjoint"])
+    p_pkg.add_argument("--id-prefix", default="rs-v1")
+    p_pkg.add_argument("--start-id", type=int, default=1)
+    p_pkg.add_argument("--captured-at", default=None, help="ISO-8601 UTC (default: now)")
+
+    p_ov = sub.add_parser("overlay", help="Draw ground-truth boxes onto screenshots")
+    p_ov.add_argument("path", type=Path, help="scene.json or samples .jsonl")
+    p_ov.add_argument("--out", type=Path, default=None)
+
     args = parser.parse_args(argv)
     if args.command == "validate":
         return cmd_validate(args.path)
+    if args.command == "package-fixtures":
+        return cmd_package_fixtures(args)
+    if args.command == "overlay":
+        return cmd_overlay(args)
     return 1
 
 

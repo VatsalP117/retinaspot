@@ -34,3 +34,7 @@ test-results/
 eval/cache/
 harvester/raw_captures/
 *.log
+
+# Fixture renders and locally packaged dev datasets (regenerable from seeds)
+fixtures/out/
+dataset/dev/
