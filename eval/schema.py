@@ -207,3 +207,25 @@ def validate_sample_record(record: dict[str, Any]) -> list[str]:
             errors.append("metadata.window_count must be an integer >= 1")
 
     return errors
+
+
+SCHEMA_FILES = ("schema.json", "prediction.schema.json", "atlas-bundle.schema.json")
+
+
+def jsonschema_errors(obj: Any, schema_file: str) -> list[str]:
+    """Strict JSON Schema validation (needs the `jsonschema` dev extra).
+
+    All dataset schemas are registered by their `$id`, so cross-file `$ref`s resolve offline.
+    """
+    import jsonschema
+    from referencing import Registry, Resource
+
+    schemas = {name: load_json_schema(name) for name in SCHEMA_FILES}
+    registry = Registry().with_resources(
+        (s["$id"], Resource.from_contents(s)) for s in schemas.values()
+    )
+    validator = jsonschema.Draft202012Validator(schemas[schema_file], registry=registry)
+    return [
+        f"{'/'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
+        for e in validator.iter_errors(obj)
+    ]

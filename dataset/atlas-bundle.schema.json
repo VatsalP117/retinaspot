@@ -32,7 +32,7 @@
     },
     "samples": {
       "type": "array",
-      "items": { "$ref": "schema.json" }
+      "items": { "$ref": "sample.schema.json" }
     },
     "predictions_by_sample": {
       "type": "object",

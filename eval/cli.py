@@ -76,6 +76,128 @@ def cmd_overlay(args: argparse.Namespace) -> int:
     return overlay_main([str(args.path), *(["--out", str(args.out)] if args.out else [])])
 
 
+SPLIT_DIRS = {"v1-eval": "v1", "dev": "dev"}
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _samples_path(args: argparse.Namespace) -> Path:
+    if args.samples is not None:
+        return args.samples
+    if args.split is None:
+        raise SystemExit("pass --samples PATH or --split {v1-eval,dev}")
+    return REPO_ROOT / "dataset" / SPLIT_DIRS[args.split] / "samples.jsonl"
+
+
+def _fmt(v: object, suffix: str = "") -> str:
+    return "-" if v is None else f"{v}{suffix}"
+
+
+def _print_summary(model_id: str, summary: dict) -> None:
+    o = summary["overall"]
+    print(
+        f"{model_id}: Hit@Box {o['hit_box_pct']}%  (+4pt {o['hit_tol_4pt_pct']}%, "
+        f"+8pt {o['hit_tol_8pt_pct']}%)  n={o['count']}"
+    )
+    print(
+        f"  miss edge median {_fmt(o['median_miss_edge_pt'], 'pt')}  p90 "
+        f"{_fmt(o['p90_miss_edge_pt'], 'pt')}  drift ({_fmt(o['mean_dx_pt'])}, "
+        f"{_fmt(o['mean_dy_pt'])})pt  parse failures {o['parse_failure_pct']}%"
+    )
+    print(
+        f"  latency p50 {summary['latency_p50_ms']}ms p95 {summary['latency_p95_ms']}ms  "
+        f"cost/1k {_fmt(summary['cost_per_1k_clicks_usd'], ' USD')}  "
+        f"peak RAM {_fmt(summary['peak_ram_mb'], ' MB')}"
+    )
+    for tag, m in summary["slices"].items():
+        delta = round(m["hit_box_pct"] - o["hit_box_pct"], 2)
+        print(f"    {tag:<20} {m['hit_box_pct']:>6}%  ({delta:+}) n={m['count']}")
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    from eval.cache import DEFAULT_CACHE_DIR, ResponseCache
+    from eval.io import read_jsonl, safe_name, write_json
+    from eval.metrics import summarize
+    from eval.models import get_model
+    from eval.runner import BudgetError, run_eval
+
+    samples_path = _samples_path(args)
+    samples = read_jsonl(samples_path)
+    info = get_model(args.model)
+    adapter = info.factory({s["id"]: s for s in samples})
+    out_dir = args.results / safe_name(args.model)
+    try:
+        res = run_eval(
+            samples,
+            samples_path.parent,
+            adapter,
+            out_path=out_dir / "predictions.jsonl",
+            cache=ResponseCache(args.cache_dir or DEFAULT_CACHE_DIR),
+            max_usd=args.max_usd,
+            limit=args.limit,
+            log=lambda m: print(m, file=sys.stderr),
+        )
+    except BudgetError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"[OK] {res.n_predictions} predictions ({res.n_cached} cached, {res.n_live} live, "
+        f"${res.spent_usd:.4f} spent) -> {res.predictions_path}"
+    )
+    preds = read_jsonl(res.predictions_path)
+    done = {p["sample_id"] for p in preds}
+    summary, _ = summarize([s for s in samples if s["id"] in done], preds)
+    write_json(out_dir / "summary.json", {"model_id": args.model, **summary})
+    _print_summary(args.model, summary)
+    if res.stopped_for_budget:
+        print(
+            f"Stopped by --max-usd with {res.n_remaining} sample(s) left; rerun with a higher "
+            "cap to continue (cached answers are reused for free).",
+            file=sys.stderr,
+        )
+        return 3
+    return 0
+
+
+def cmd_score(args: argparse.Namespace) -> int:
+    from eval.io import read_jsonl, write_json
+    from eval.metrics import summarize
+
+    samples = read_jsonl(_samples_path(args))
+    preds = read_jsonl(args.predictions)
+    if not preds:
+        print("Error: no predictions", file=sys.stderr)
+        return 1
+    model_id = preds[0]["model_id"]
+    done = {p["sample_id"] for p in preds}
+    subset = samples if args.all_samples else [s for s in samples if s["id"] in done]
+    summary, _ = summarize(subset, preds)
+    out = args.out or args.predictions.parent / "summary.json"
+    write_json(out, {"model_id": model_id, **summary})
+    _print_summary(model_id, summary)
+    print(f"[OK] wrote {out}")
+    return 0
+
+
+def cmd_build_atlas(args: argparse.Namespace) -> int:
+    from eval.atlas import build_atlas
+    from eval.io import read_jsonl
+
+    samples_path = _samples_path(args)
+    res = build_atlas(
+        read_jsonl(samples_path),
+        samples_path.parent,
+        args.results,
+        args.out,
+        dataset_version=args.dataset_version or samples_path.parent.name,
+        images=not args.no_images,
+    )
+    print(
+        f"[OK] {res.n_models} model(s), {res.n_samples} samples, {res.n_images} images "
+        f"-> {res.bundle_path}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="retinaspot",
@@ -102,7 +224,43 @@ def main(argv: list[str] | None = None) -> int:
     p_ov.add_argument("path", type=Path, help="scene.json or samples .jsonl")
     p_ov.add_argument("--out", type=Path, default=None)
 
+    def add_samples_args(p: argparse.ArgumentParser) -> None:
+        g = p.add_mutually_exclusive_group()
+        g.add_argument("--samples", type=Path, default=None, help="samples.jsonl path")
+        g.add_argument("--split", choices=sorted(SPLIT_DIRS), default=None)
+
+    p_ev = sub.add_parser("eval", help="Run a model over a split (cached, cost-capped)")
+    p_ev.add_argument("--model", required=True, help="Model id, e.g. mock:jitter")
+    add_samples_args(p_ev)
+    p_ev.add_argument("--results", type=Path, default=Path("results"))
+    p_ev.add_argument("--max-usd", type=float, default=None, help="Hard cap on live spend")
+    p_ev.add_argument("--limit", type=int, default=None, help="Only the first N samples")
+    p_ev.add_argument("--cache-dir", type=Path, default=None)
+
+    p_sc = sub.add_parser("score", help="Re-score cached predictions (no model calls)")
+    p_sc.add_argument("--predictions", type=Path, required=True)
+    add_samples_args(p_sc)
+    p_sc.add_argument("--out", type=Path, default=None)
+    p_sc.add_argument(
+        "--all-samples",
+        action="store_true",
+        help="Count samples without a prediction as misses (default: score predicted ones)",
+    )
+
+    p_at = sub.add_parser("build-atlas-data", help="Compile results/ into the Atlas bundle")
+    p_at.add_argument("--results", type=Path, default=Path("results"))
+    add_samples_args(p_at)
+    p_at.add_argument("--out", type=Path, default=Path("atlas/public/data"))
+    p_at.add_argument("--dataset-version", default=None)
+    p_at.add_argument("--no-images", action="store_true")
+
     args = parser.parse_args(argv)
+    if args.command == "eval":
+        return cmd_eval(args)
+    if args.command == "score":
+        return cmd_score(args)
+    if args.command == "build-atlas-data":
+        return cmd_build_atlas(args)
     if args.command == "validate":
         return cmd_validate(args.path)
     if args.command == "package-fixtures":
