@@ -8,6 +8,25 @@ Any session (local or cloud) should read this file first, then SPEC.md, AGENTS.m
 
 ## Done
 * **M0** (`ea7fdde`): sample / prediction / atlas-bundle JSON schemas, `eval/coords.py` (triple-box Retina math), `eval/schema.py` validator, `retinaspot validate`, `tests/test_contracts.py`.
+* **Tooling** (`6d95b09`): `uv.lock`, ruff clean, pytest. Check with `uv sync --extra dev && uv run pytest && uv run ruff check .`.
+* **Fixtures engine** (`fixtures/`, 2026-12-12): strict TS + Playwright 1.63 (pinned to match the preinstalled Chromium). `npm test` (node:test) + `npm run typecheck`.
+  * `src/shell.ts`: fake macOS desktop (wallpaper, 37 pt notched menu bar, traffic-light windows; background windows can expose targets via `targetPrefix`).
+  * `src/capture.ts`: verifies every proposed task (unique id, on screen, visible, topmost at centre via `elementFromPoint`, >= 90% of a 5x5 probe grid over the central 60%), records rejection reasons, measures icon-only + WCAG contrast, asserts 2940x1912 PNG.
+  * Six scenes: `spreadsheet`, `editor`, `chat`, `form` (overlay states: dropdown / date picker / modal / toast+cookie), `distractors` (repeated row actions, background window, context menu), `dashboard` (SVG bars/points, legend, pagination).
+  * Renders verified byte-identical across reruns on the same machine.
+* **Packaging** (`harvester/python/`): `tagger.py` (measured tags), `seeds.py` (split seed firewall: v1-eval 1-9999, dev 10000-99999, train-disjoint >= 1,000,000), `package_fixtures.py` (`retinaspot package-fixtures`), `overlay.py` (`retinaspot overlay`, debug boxes at physical scale).
+* **Eval pipeline** (`eval/`): `prompt.py` (`rs-prompt-v1`), `parse.py` (JSON / click() / `<point>` / pairs / boxes; norm, norm1000, pixels, auto), `cache.py`, `runner.py` (`--max-usd` checked before every live call; paid adapters refuse to run uncapped; timeouts not cached), `metrics.py`, `atlas.py`, mock models `mock:oracle|jitter|retina-bug|messy`. CLI: `retinaspot eval / score / build-atlas-data`.
+* Schema changes: optional `sent_image_w/h` on predictions; atlas bundle `$ref` fixed to `sample.schema.json`.
+* Smoke run (Linux, dev seeds 10001-10010, both themes): 1172 samples on 120 screens, all 8 taxonomy tags covered; full `eval -> score -> build-atlas-data` with all mocks works; second eval run is 100% cache hits.
+
+## Quick reference
+```bash
+cd fixtures && npm ci && npm run render -- --scene all --seeds 10001-10010 --themes light,dark --out out && cd ..
+uv run retinaspot package-fixtures fixtures/out --out dataset/dev --split dev
+uv run retinaspot overlay dataset/dev/samples.jsonl          # visual box check
+uv run retinaspot eval --model mock:jitter --split dev --max-usd 5
+uv run retinaspot build-atlas-data --split dev --results results --out atlas/public/data
+```
 
 ## Decisions for M1+
 1. **Order:** fixtures code → mock-adapter `eval → score → build-atlas-data` pipeline → native Swift harvester (last; needs macOS).
@@ -22,10 +41,15 @@ Any session (local or cloud) should read this file first, then SPEC.md, AGENTS.m
 * **Must be done on the user's Mac (M4 Air, 2× Retina + 1080p external):** Swift harvester (AXUIElement, ScreenCaptureKit), MLX local models, and **rendering the final frozen v1 fixture images** (Linux Chromium font rendering differs from macOS; dev renders on Linux are OK but not for the frozen split).
 
 ## Next steps
-- [ ] `uv` project setup (`uv sync --extra dev`), pytest + ruff green; README test command → pytest.
-- [ ] `fixtures/` TS project: Playwright, `--seed`, `--theme light|dark`, seeded RNG, macOS desktop chrome shell.
-- [ ] First scene: dense spreadsheet (20+ columns, sort/filter chevrons, toolbar icons).
-- [ ] `fixtures/capture.ts`: DOM hitbox extraction + center-point `elementFromPoint` hit-test + occlusion check, emit logical boxes.
-- [ ] Python packager: fixture output → schema-valid sample records (triple boxes, auto-tags) + debug overlay PNG script.
-- [ ] Remaining scenes: icon toolbar, chat workspace, multi-step form, modals/overlaps, distractor layouts.
-- [ ] Mock adapter + `retinaspot eval/score/build-atlas-data` end to end with caching keyed by `(model_id, prompt_version, sample_id, image_sha256)`.
+- [x] `uv` project setup, pytest + ruff green.
+- [x] `fixtures/` TS project, seeded RNG, macOS desktop shell.
+- [x] Dense spreadsheet scene.
+- [x] `fixtures/src/capture.ts` hit-test + occlusion verification.
+- [x] Python packager + debug overlay script.
+- [x] Remaining scenes (editor, chat, form/modals, distractors, dashboard).
+- [x] Mock adapter + `eval/score/build-atlas-data` end to end with caching.
+- [ ] Cloud adapters (Anthropic, Google, OpenAI) with provider-mandated downscale, token/cost accounting, retries/timeouts; tested offline with recorded HTTP fixtures. Live runs need API keys + network allowlist.
+- [ ] MLX adapter (needs the Mac): mlx-vlm Qwen2.5-VL 3B/7B 4-bit, UI-TARS 7B 4-bit, peak RAM via psutil.
+- [ ] Swift harvester (needs the Mac): AX tree walk + CGWindowList z-order + ScreenCaptureKit, `AXUIElementCopyElementAtPosition` centre check, emits the same capture JSON as fixtures so `package-fixtures`-style packaging is reused.
+- [ ] Render frozen v1-eval fixture images on macOS; v1 manifest with checksums; curated instruction review.
+- [ ] Atlas web app (`atlas/`).
