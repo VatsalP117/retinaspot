@@ -138,7 +138,8 @@ function probeTargets(args: { ids: string[]; minVisible: number; w: number; h: n
       ok: true,
       box: [r.left, r.top, r.right, r.bottom],
       visibleFraction: frac,
-      iconOnly: el.innerText.trim() === "",
+      // SVG elements (chart bars, points) have no innerText; fall back to textContent.
+      iconOnly: (el.innerText ?? el.textContent ?? "").trim() === "",
       contrast,
     });
   }
