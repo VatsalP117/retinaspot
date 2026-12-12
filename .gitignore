@@ -38,3 +38,6 @@ harvester/raw_captures/
 # Fixture renders and locally packaged dev datasets (regenerable from seeds)
 fixtures/out/
 dataset/dev/
+
+# Mock-adapter runs are smoke tests, not benchmark results
+results/mock__*/

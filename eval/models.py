@@ -39,23 +39,26 @@ def _claude(
     return make
 
 
+# Colors are slots of the Atlas categorical palette (light-mode hex; the Atlas maps each
+# to its dark-mode step). Slot order 1-8: #257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17
+# #6a4ce2 #ec4647. A model keeps its slot forever so its color never changes between runs.
 # Anthropic list prices per million tokens (input, output), checked 2026-12-12.
 CLAUDE_MODELS = [
-    ("claude-opus-5-5", "Claude Opus 5.5", 4.00, 20.00, "#d97757"),
-    ("claude-sonnet-5-5", "Claude Sonnet 5.5", 2.00, 10.00, "#c2a35a"),
-    ("claude-haiku-5-5", "Claude Haiku 5.5", 0.10, 0.50, "#8f6bd1"),
+    ("claude-opus-5-5", "Claude Opus 5.5", 4.00, 20.00, "#257de0"),
+    ("claude-sonnet-5-5", "Claude Sonnet 5.5", 2.00, 10.00, "#f47230"),
+    ("claude-haiku-5-5", "Claude Haiku 5.5", 0.10, 0.50, "#00b894"),
 ]
 
 REGISTRY: dict[str, ModelInfo] = {
     m.model_id: m
     for m in [
-        ModelInfo("mock:oracle", "Mock Oracle", "mock", True, "#34c759", _mock("mock:oracle")),
+        ModelInfo("mock:oracle", "Mock Oracle", "mock", True, "#008a17", _mock("mock:oracle")),
         ModelInfo(
             "mock:jitter",
             "Mock Jitter (cloud-like)",
             "mock",
             False,
-            "#0a84ff",
+            "#6a4ce2",
             _mock("mock:jitter", cost_per_call_usd=0.004),
         ),
         ModelInfo(
@@ -63,7 +66,7 @@ REGISTRY: dict[str, ModelInfo] = {
             "Mock Retina Bug (local-like)",
             "mock",
             True,
-            "#ff9f0a",
+            "#ec4647",
             _mock("mock:retina-bug", peak_ram_mb=1450.0),
         ),
         ModelInfo(
@@ -71,7 +74,7 @@ REGISTRY: dict[str, ModelInfo] = {
             "Mock Messy Formatter",
             "mock",
             True,
-            "#bf5af2",
+            "#ee7fac",
             _mock("mock:messy", coord_space="auto", peak_ram_mb=5200.0),
         ),
         *[

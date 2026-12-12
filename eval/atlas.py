@@ -17,7 +17,17 @@ from eval.metrics import summarize
 from eval.models import info_for
 from eval.schema import jsonschema_errors
 
-FALLBACK_COLORS = ["#ff375f", "#64d2ff", "#30d158", "#ffd60a", "#5e5ce6", "#ff9f0a", "#ac8e68"]
+# Atlas palette slots 1-8 (see eval/models.py); only for models missing from the registry.
+FALLBACK_COLORS = [
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#6a4ce2",
+    "#ec4647",
+]
 
 
 @dataclass(frozen=True, slots=True)

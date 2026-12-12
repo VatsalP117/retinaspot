@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+/* Theme tokens. Chart chrome follows the validated reference palette (dataviz skill):
+   dark is the default and is its own selected set of steps, not an inverted light theme. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --raised: #222222;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --ink-3: #6f6f6f;
+  --grid: #303030;
+  --axis: #474747;
+  --line: rgba(255, 255, 255, 0.1);
+  --focus: #338ced;
+  --good: #0aac23;
+  --good-text: #53c556;
+  --critical: #dc3c3d;
+  --critical-text: #ff7b7b;
+  --warning: #fbb315;
+  --div-neg: #eb6263;
+  --div-mid: #383838;
+  --div-pos: #338ced;
+  --target: #efefef;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --raised: #f2f2f2;
+  --ink: #191919;
+  --ink-2: #666666;
+  --ink-3: #8a8a8a;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --line: rgba(11, 11, 11, 0.1);
+  --focus: #257de0;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --critical: #dc3c3d;
+  --critical-text: #b42324;
+  --warning: #fbb315;
+  --div-neg: #ec4647;
+  --div-mid: #efefef;
+  --div-pos: #257de0;
+  --target: #191919;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-grid: var(--grid);
+  --color-axis: var(--axis);
+  --color-line: var(--line);
+  --color-focus: var(--focus);
+  --color-good: var(--good-text);
+  --color-critical: var(--critical-text);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Shared chip: identity is the swatch + text, never color alone. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--ink-2);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+.chip:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.chip[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ink-3);
+  background: var(--raised);
+}
+.sw {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  flex: none;
+}
+.chip[aria-pressed="false"] .sw {
+  opacity: 0.35;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  max-width: 320px;
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.75rem;
+  line-height: 1.15rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.status-ok {
+  color: var(--good-text);
+}
+.status-bad {
+  color: var(--critical-text);
+}
+
+/* Hatched texture for "no data" cells (accessibility channel, not decoration). */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    var(--grid) 4px 5px
+  );
+}
+
+@media (forced-colors: active) {
+  .chip[aria-pressed="true"] {
+    outline: 2px solid CanvasText;
+  }
+}

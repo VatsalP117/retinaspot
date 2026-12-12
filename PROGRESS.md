@@ -17,6 +17,7 @@ Any session (local or cloud) should read this file first, then SPEC.md, AGENTS.m
 * **Packaging** (`harvester/python/`): `tagger.py` (measured tags), `seeds.py` (split seed firewall: v1-eval 1-9999, dev 10000-99999, train-disjoint >= 1,000,000), `package_fixtures.py` (`retinaspot package-fixtures`), `overlay.py` (`retinaspot overlay`, debug boxes at physical scale).
 * **Eval pipeline** (`eval/`): `prompt.py` (`rs-prompt-v1`), `parse.py` (JSON / click() / `<point>` / pairs / boxes; norm, norm1000, pixels, auto), `cache.py`, `runner.py` (`--max-usd` checked before every live call; paid adapters refuse to run uncapped; timeouts not cached), `metrics.py`, `atlas.py`, mock models `mock:oracle|jitter|retina-bug|messy`. CLI: `retinaspot eval / score / build-atlas-data`.
 * **Claude adapter** (`eval/adapters/claude.py`, `images.py`): `anthropic:claude-opus-5-5|sonnet-5-5|haiku-5-5`. Resizes locally to Claude's high-res tier (2940x1912 -> 2380x1548, 4760 visual tokens) and sets `oversized_image: error` so the API never rescales; parses both fractions and Claude-native pixels (`norm_or_pixels`); `stop_reason: refusal` -> `refused` (no server-side fallbacks, so every answer is attributable); cost from `usage`; `max_cost_usd` = image tokens + prompt + `max_tokens` worst case. SDK errors stop the run (exit 4) with finished answers cached. Tested offline with a fake client. `api.anthropic.com` is reachable from cloud sessions (verified with a dummy key -> 401); a live run only needs `ANTHROPIC_API_KEY`.
+* **Atlas** (`atlas/`, see its README): Vite + strict TS + Tailwind static app, all 4 SPEC views (Explore crosshair canvas with 4x loupe + zoom/pan + quick filters; Leaderboard with slice chips + model x tag delta heatmap; Frontier with Pareto + 3x3 drift maps; seeded speed-click Arena with share card). Types generated from the schemas (`npm test` fails if stale); Arena scorer cross-checked against `eval/metrics.py` on a real bundle. Model colors are fixed slots of a CVD-validated palette (`eval/models.py`). Verified in Chromium at 1440x900 and 390x844, light + dark, zero console errors.
 * Schema changes: optional `sent_image_w/h` on predictions; atlas bundle `$ref` fixed to `sample.schema.json`.
 * Smoke run (Linux, dev seeds 10001-10010, both themes): 1172 samples on 120 screens, all 8 taxonomy tags covered; full `eval -> score -> build-atlas-data` with all mocks works; second eval run is 100% cache hits.
 
@@ -27,6 +28,7 @@ uv run retinaspot package-fixtures fixtures/out --out dataset/dev --split dev
 uv run retinaspot overlay dataset/dev/samples.jsonl          # visual box check
 uv run retinaspot eval --model mock:jitter --split dev --max-usd 5
 uv run retinaspot build-atlas-data --split dev --results results --out atlas/public/data
+cd atlas && npm ci && npm run dev                            # Atlas on :5173
 ```
 
 ## Decisions for M1+
@@ -55,4 +57,4 @@ uv run retinaspot build-atlas-data --split dev --results results --out atlas/pub
 - [ ] MLX adapter (needs the Mac): mlx-vlm Qwen2.5-VL 3B/7B 4-bit, UI-TARS 7B 4-bit, peak RAM via psutil.
 - [ ] Swift harvester (needs the Mac): AX tree walk + CGWindowList z-order + ScreenCaptureKit, `AXUIElementCopyElementAtPosition` centre check, emits the same capture JSON as fixtures so `package-fixtures`-style packaging is reused.
 - [ ] Render frozen v1-eval fixture images on macOS; v1 manifest with checksums; curated instruction review.
-- [ ] Atlas web app (`atlas/`).
+- [x] Atlas web app (`atlas/`), dev data only. Remaining for M4: re-verify with real model results, Share Card PNG export, deploy target (GitHub Pages?).
