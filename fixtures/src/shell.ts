@@ -109,7 +109,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 function windowHtml(w: WindowSpec, z: number): string {
   const p = w.targetPrefix ?? "win";
   const tbH = w.toolbar !== undefined ? (w.toolbarH ?? 52) : TITLE_BAR_H;
-  const tgt = (name: string) => (w.active ? ` data-rs-target="${p}-${name}"` : "");
+  // Background windows expose targets only when given an explicit prefix (keeps ids unique).
+  const tgt = (name: string) => (w.active || w.targetPrefix ? ` data-rs-target="${p}-${name}"` : "");
   return `
 <div class="win${w.active ? "" : " inactive"}" style="left:${w.x}px;top:${w.y}px;width:${w.w}px;height:${w.h}px;z-index:${z}">
   <div class="titlebar" style="height:${tbH}px">
